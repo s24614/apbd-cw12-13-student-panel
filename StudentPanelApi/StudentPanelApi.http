@@ -1,0 +1,33 @@
+@echo Using API na http://localhost:5699
+
+### Lista studentów
+GET http://localhost:5699/api/students
+
+### Szczegóły studenta
+GET http://localhost:5699/api/students/1
+
+### Dodanie studenta
+POST http://localhost:5699/api/students
+Content-Type: application/json
+
+{
+  "indexNumber": "100099",
+  "firstName": "Jan",
+  "lastName": "Testowy",
+  "email": "jan.testowy@st.example.com",
+  "semester": 2
+}
+
+### Lista przedmiotów
+GET http://localhost:5699/api/courses
+
+### Przedmioty przypisane studentowi
+GET http://localhost:5699/api/students/1/courses
+
+### Przypisanie przedmiotu studentowi
+POST http://localhost:5699/api/students/2/courses
+Content-Type: application/json
+
+{
+  "courseId": 1
+}
