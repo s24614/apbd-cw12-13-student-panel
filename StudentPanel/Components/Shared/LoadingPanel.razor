@@ -1,0 +1,12 @@
+@* Wspólny komponent ładowania - używany na stronie listy, szczegółów i obserwowanych. *@
+<div class="loading-panel py-4">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Ładowanie...</span>
+    </div>
+    <p class="mt-2 text-muted">@Message</p>
+</div>
+
+@code {
+    [Parameter]
+    public string Message { get; set; } = "Ładowanie...";
+}

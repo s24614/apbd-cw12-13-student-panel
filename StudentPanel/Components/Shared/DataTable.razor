@@ -1,0 +1,30 @@
+@*
+    Prosty wielokrotnie używany komponent tabeli oparty o RenderFragment&lt;T&gt;.
+    Nadrzędny komponent podaje nagłówek (RenderFragment) oraz szablon wiersza
+    (RenderFragment&lt;TItem&gt;), a DataTable iteruje po Items i odrysowuje wiersze.
+    Użyty m.in. w Students.razor, ObservedStudents.razor i StudentDetails.razor.
+*@
+@typeparam TItem
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>@Header</tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Items)
+        {
+            <tr>@Cell(item)</tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired]
+    public IEnumerable<TItem> Items { get; set; } = Enumerable.Empty<TItem>();
+
+    [Parameter, EditorRequired]
+    public RenderFragment Header { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> Cell { get; set; } = default!;
+}

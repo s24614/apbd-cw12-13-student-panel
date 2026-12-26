@@ -1,0 +1,253 @@
+@page "/students/{id:int}"
+
+@*
+    Szczegóły studenta + przypisane przedmioty.
+    - dane zależne od parametru trasy (Id) pobieramy w OnParametersSetAsync,
+    - listę przedmiotów (potrzebna raz) pobieramy w OnInitializedAsync,
+    - panel zawijamy w ErrorBoundary (awaria fragmentu nie zabija całej aplikacji),
+    - przycisk "Kopiuj e-mail" to przykład JS Interop (IJSRuntime -> wwwroot/js/app.js).
+*@
+
+<PageTitle>Szczegóły studenta</PageTitle>
+
+@*
+    ErrorBoundary jest warunkowo montowany: "Spróbuj ponownie" odmontowuje
+    cały boundary (razem z jego stanem błędu) i po chwili montuje świeży -
+    w .NET 8 ErrorBoundary nie ma publicznej metody Restart().
+*@
+@if (!_boundaryHidden)
+{
+    <ErrorBoundary>
+    <ChildContent>
+        @if (_loading)
+        {
+            <LoadingPanel Message="Pobieram szczegóły studenta..." />
+        }
+        else if (_student is null && _error is not null)
+        {
+            <ApiError Message="@_error" OnRetry="LoadAsync" />
+            <NavLink class="btn btn-outline-secondary" href="students">Wróć do listy</NavLink>
+        }
+        else if (_student is not null)
+        {
+            <h1>@_student.FirstName @_student.LastName</h1>
+
+            <div class="card" style="max-width: 560px;">
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Numer indeksu</dt>
+                        <dd class="col-sm-8">@_student.IndexNumber</dd>
+                        <dt class="col-sm-4">Semestr</dt>
+                        <dd class="col-sm-8">@_student.Semester</dd>
+                        <dt class="col-sm-4">E-mail</dt>
+                        <dd class="col-sm-8">
+                            @_student.Email
+                            <button type="button" class="btn btn-sm btn-outline-primary ms-2" @onclick="CopyEmailAsync">
+                                📋 Kopiuj e-mail
+                            </button>
+                            @if (!string.IsNullOrEmpty(_copyResult))
+                            {
+                                <span class="text-muted small"> @_copyResult</span>
+                            }
+                        </dd>
+                    </dl>
+                </div>
+            </div>
+
+            <p>
+                <button type="button"
+                        class="btn @(_observed.IsObserved(_student.Id) ? "btn-warning" : "btn-outline-warning")"
+                        @onclick="ToggleFollow">
+                    @(_observed.IsObserved(_student.Id) ? "✓ Obserwuję" : "Obserwuj studenta")
+                </button>
+            </p>
+
+            <h2>Przypisane przedmioty</h2>
+            @if (_assignments is not null && _assignments.Count == 0)
+            {
+                <div class="alert alert-info">Ten student nie ma jeszcze przypisanych przedmiotów.</div>
+            }
+            else if (_assignments is not null)
+            {
+                <DataTable Items="_assignments">
+                    <Header>
+                        <th>Przedmiot</th>
+                        <th>ECTS</th>
+                        <th>Przypisano</th>
+                    </Header>
+                    <Cell Context="assignment">
+                        <td>@CourseName(assignment.CourseId)</td>
+                        <td>@CourseEcts(assignment.CourseId)</td>
+                        <td>@assignment.AssignedAt.ToString("yyyy-MM-dd")</td>
+                    </Cell>
+                </DataTable>
+            }
+
+            <h2>Przypisz przedmiot</h2>
+            @* Formularz przypisania przedmiotu z walidacją Data Annotations *@
+            <EditForm Model="_assignModel" OnValidSubmit="AssignCourseAsync" FormName="assign-course">
+                <DataAnnotationsValidator />
+                <div class="mb-3" style="max-width: 420px;">
+                    <InputSelect class="form-select" @bind-Value="_assignModel.CourseId">
+                        <option value="">-- wybierz przedmiot --</option>
+                        @foreach (var course in _courses)
+                        {
+                            <option value="@course.Id">@course.Name (@course.Ects ECTS)</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => _assignModel.CourseId)" />
+                </div>
+                <ValidationSummary class="text-danger" />
+                <button type="submit" class="btn btn-primary">Przypisz przedmiot</button>
+            </EditForm>
+
+            @if (_assignError is not null)
+            {
+                <ApiError Message="@_assignError" />
+            }
+            @if (_assignSuccess is not null)
+            {
+                <div class="alert alert-success">@_assignSuccess</div>
+            }
+        }
+    </ChildContent>
+
+    @* Fragment, który się wysypał - pokazujemy błąd i dajemy opcję ponowienia. *@
+    <ErrorContent Context="ex">
+        <div class="alert alert-danger">
+            <strong>Coś poszło nie tak</strong> w panelu szczegółów studenta: @ex.Message
+        </div>
+        <p>
+            <button type="button" class="btn btn-outline-danger" @onclick="RestartBoundary">Spróbuj ponownie</button>
+            <NavLink class="btn btn-outline-secondary" href="students">Wróć do listy</NavLink>
+        </p>
+    </ErrorContent>
+    </ErrorBoundary>
+}
+
+@code {
+    // Parametr z trasy - /students/{id:int}
+    [Parameter]
+    public int Id { get; set; }
+
+    private readonly IStudentApiClient _api;
+    private readonly ObservedStudentsService _observed;
+    private readonly IJSRuntime _js;
+
+    // true = ErrorBoundary (razem z jego stanem błędu) jest odmontowany
+    private bool _boundaryHidden;
+
+    private StudentDto? _student;
+    private IReadOnlyList<StudentCourseDto>? _assignments;
+    private IReadOnlyList<CourseDto> _courses = Array.Empty<CourseDto>();
+    private bool _loading;
+    private string? _error;
+
+    private CourseAssignFormModel _assignModel = new();
+    private string? _assignError;
+    private string? _assignSuccess;
+    private string? _copyResult;
+
+    public StudentDetails(IStudentApiClient api, ObservedStudentsService observed, IJSRuntime js)
+    {
+        _api = api;
+        _observed = observed;
+        _js = js;
+    }
+
+    // Lista przedmiotów jest potrzebna raz przy starcie komponentu
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _courses = await _api.GetCoursesAsync();
+        }
+        catch (Exception)
+        {
+            // lista przedmiotów pusta - formularz przypisania pokaże tylko komunikat walidacji
+            _courses = Array.Empty<CourseDto>();
+        }
+    }
+
+    // Dane zależą od parametru trasy (Id) - pobieramy przy każdej zmianie parametru
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        _student = null;
+        _assignments = null;
+        _assignError = null;
+        _assignSuccess = null;
+        _assignModel = new();
+        try
+        {
+            _student = await _api.GetStudentAsync(Id);
+            _assignments = await _api.GetStudentCoursesAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // Restart boundary: odmontowujemy cały ErrorBoundary (czyszcząc jego stan
+    // błędu) i po chwili montujemy świeży - nowa instancja = czysty panel.
+    private async Task RestartBoundary()
+    {
+        _boundaryHidden = true;
+        StateHasChanged();
+        await Task.Delay(20);
+        _boundaryHidden = false;
+        StateHasChanged();
+    }
+
+    private void ToggleFollow()
+    {
+        if (_student is null) return;
+        if (_observed.IsObserved(_student.Id))
+            _observed.Unfollow(_student.Id);
+        else
+            _observed.Follow(_student.Id);
+    }
+
+    // Pomocnicze: łączy przypisanie z danymi przedmiotu pobranymi w OnInitializedAsync
+    private string CourseName(int courseId)
+        => _courses.FirstOrDefault(c => c.Id == courseId)?.Name ?? $"Przedmiot #{courseId}";
+
+    private string CourseEcts(int courseId)
+        => _courses.FirstOrDefault(c => c.Id == courseId) is { } c ? c.Ects.ToString() : "-";
+
+    // JS Interop: kopiowanie e-maila do schowka (schowek potrafi tylko przeglądarka)
+    private async Task CopyEmailAsync()
+    {
+        if (_student is null) return;
+        _copyResult = await _js.InvokeAsync<string>("copyToClipboard", _student.Email);
+    }
+
+    private async Task AssignCourseAsync()
+    {
+        if (_assignModel.CourseId is null) return; // walidacja Data Annotations to już zablokowała
+        _assignError = null;
+        _assignSuccess = null;
+        try
+        {
+            await _api.AssignCourseAsync(Id, new AssignCourseRequest
+            {
+                CourseId = _assignModel.CourseId.Value
+            });
+            _assignments = await _api.GetStudentCoursesAsync(Id);
+            _assignModel = new();
+            _assignSuccess = "Przedmiot przypisany do studenta.";
+        }
+        catch (Exception ex)
+        {
+            _assignError = ex.Message;
+        }
+    }
+}

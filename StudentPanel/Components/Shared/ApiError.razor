@@ -1,0 +1,19 @@
+@* Wspólny komponent komunikatu błędu API - pokazuje czytelny opis problemu *@
+@* i opcjonalnie przycisk ponownej próby (aktywne, gdy podano OnRetry). *@
+<div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
+    <span><strong>Błąd API:</strong> @Message</span>
+    @if (OnRetry.HasDelegate)
+    {
+        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="OnRetry">
+            Spróbuj ponownie
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string Message { get; set; } = "Nieznany błąd.";
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+}

@@ -1,0 +1,96 @@
+@page "/students"
+
+@*
+    Lista studentów pobierana z API przez typed client (IStudentApiClient).
+    Pokazuje: stan ładowania (LoadingPanel), komunikat błędu (ApiError)
+    i tabelę (DataTable - komponent szablonowany z RenderFragment i RenderFragment&lt;T&gt;;
+    nagłówek i szablon wiersza przekazujemy jako elementy córkowe, patrz <Header> i <Cell>).
+*@
+
+<PageTitle>Studenci</PageTitle>
+
+<h1>Studenci</h1>
+
+@if (_loading)
+{
+    <LoadingPanel Message="Pobieram listę studentów z API..." />
+}
+else if (_error is not null)
+{
+    <ApiError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_students is not null)
+{
+    <DataTable Items="_students">
+        <Header>
+            <th>Numer indeksu</th>
+            <th>Imię</th>
+            <th>Nazwisko</th>
+            <th>E-mail</th>
+            <th>Semestr</th>
+            <th></th>
+        </Header>
+        <Cell Context="student">
+            <td>@student.IndexNumber</td>
+            <td><NavLink href="DetailsHref(student.Id)">@student.FirstName</NavLink></td>
+            <td>@student.LastName</td>
+            <td>@student.Email</td>
+            <td>@student.Semester</td>
+            <td class="text-end">
+                <button type="button"
+                        class="@(_observed.IsObserved(student.Id) ? "btn-warning" : "btn-outline-warning")"
+                        @onclick="() => ToggleFollow(student)">
+                    @(_observed.IsObserved(student.Id) ? "Obserwuję" : "Obserwuj")
+                </button>
+            </td>
+        </Cell>
+    </DataTable>
+    <p class="text-muted">@_students.Count student(ów) z API.</p>
+}
+
+@code {
+    private readonly IStudentApiClient _api;
+    private readonly ObservedStudentsService _observed;
+
+    private IReadOnlyList<StudentDto>? _students;
+    private bool _loading;
+    private string? _error;
+
+    public Students(IStudentApiClient api, ObservedStudentsService observed)
+    {
+        _api = api;
+        _observed = observed;
+    }
+
+    // Lista studentów jest potrzebna raz przy starcie komponentu
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _students = await _api.GetStudentsAsync();
+        }
+        catch (Exception ex)
+        {
+            // Błąd biznesowy/API - pokazujemy czytelny komunikat, a nie crash
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string DetailsHref(int id) => $"students/{id}";
+
+    private void ToggleFollow(StudentDto student)
+    {
+        if (_observed.IsObserved(student.Id))
+            _observed.Unfollow(student.Id);
+        else
+            _observed.Follow(student.Id);
+    }
+}
