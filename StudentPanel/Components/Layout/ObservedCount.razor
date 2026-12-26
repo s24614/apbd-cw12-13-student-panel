@@ -1,0 +1,37 @@
+@*
+    Licznik obserwowanych studentów w layoutcie.
+    Subskrybuje zdarzenie Changed z ObservedStudentsService (DI, Scoped)
+    i po każdej zmianie wywołuje StateHasChanged - licznik aktualizuje się
+    automatycznie, niezależnie od strony, na której się znajdujemy.
+*@
+<span class="observed-counter" title="Liczba obserwowanych studentów">
+    <span aria-hidden="true">👁</span> Obserwowani: <strong>@_count</strong>
+</span>
+
+@code {
+    private readonly ObservedStudentsService _observed;
+    private int _count;
+
+    public ObservedCount(ObservedStudentsService observed)
+    {
+        _observed = observed;
+        _count = _observed.Count;
+    }
+
+    protected override void OnInitialized()
+    {
+        _observed.Changed += OnObservedChanged;
+    }
+
+    private void OnObservedChanged()
+    {
+        _count = _observed.Count;
+        // Zdarzenie przychodzi z wątku obwodu - StateHasChanged przez InvokeAsync
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        _observed.Changed -= OnObservedChanged;
+    }
+}

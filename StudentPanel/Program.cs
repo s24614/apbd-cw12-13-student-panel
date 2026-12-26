@@ -15,6 +15,11 @@ builder.Services.AddHttpClient<IStudentApiClient, StudentApiClient>(client =>
     client.BaseAddress = new Uri(baseUrl);
 });
 
+// Współdzielony stan obserwowanych studentów.
+// Scoped, NIE Singleton: w Blazor Server każdy obwód (połączenie użytkownika)
+// dostaje własną instancję - patrz obsługa ObservedStudentsService.
+builder.Services.AddScoped<ObservedStudentsService>();
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())

@@ -1,0 +1,108 @@
+@page "/observed"
+
+@*
+    Lista obserwowanych studentów.
+    Identyfikatory "obserwowanych" trzyma StateContainer (ObservedStudentsService, DI Scoped).
+    Pełne dane studentów nadal pobieramy z API przez HTTP - filtrujemy po stronie
+    komponentu. Zmiana stanu (Follow/Unfollow gdziekolwiek w aplikacji) powoduje
+    odświeżenie tej listy (subskrypcja zdarzenia Changed).
+*@
+
+<PageTitle>Obserwowani studenci</PageTitle>
+
+<h1>Obserwowani studenci</h1>
+<p class="text-muted">Obserwujesz <strong>@_observed.Count</strong> student(ów).</p>
+
+@if (_loading)
+{
+    <LoadingPanel Message="Pobieram obserwowanych studentów..." />
+}
+else if (_error is not null)
+{
+    <ApiError Message="@_error" OnRetry="LoadAsync" />
+}
+else if (_students.Count == 0)
+{
+    <div class="alert alert-info">
+        Nie obserwujesz jeszcze żadnego studenta.
+        Wejdź na <NavLink href="students">listę studentów</NavLink> i kliknij "Obserwuj".
+    </div>
+}
+else
+{
+    <DataTable Items="_students">
+        <Header>
+            <th>Numer indeksu</th>
+            <th>Imię</th>
+            <th>Nazwisko</th>
+            <th>E-mail</th>
+            <th>Semestr</th>
+            <th></th>
+        </Header>
+        <Cell Context="student">
+            <td>@student.IndexNumber</td>
+            <td><NavLink href="DetailsHref(student.Id)">@student.FirstName</NavLink></td>
+            <td>@student.LastName</td>
+            <td>@student.Email</td>
+            <td>@student.Semester</td>
+            <td class="text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => Unfollow(student)">
+                    Przestań obserwować
+                </button>
+            </td>
+        </Cell>
+    </DataTable>
+}
+
+@code {
+    private readonly IStudentApiClient _api;
+    private readonly ObservedStudentsService _observed;
+
+    private List<StudentDto> _students = new();
+    private bool _loading;
+    private string? _error;
+
+    public ObservedStudents(IStudentApiClient api, ObservedStudentsService observed)
+    {
+        _api = api;
+        _observed = observed;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Gdy stan obserwowanych się zmieni (np. z innej strony), odświeżamy listę
+        _observed.Changed += OnObservedChanged;
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        // Zwalniamy subskrypcję, żeby komponent nie trzymał serwisu w pamięci
+        _observed.Changed -= OnObservedChanged;
+    }
+
+    private void OnObservedChanged() => _ = LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var all = await _api.GetStudentsAsync();
+            _students = all.Where(s => _observed.IsObserved(s.Id)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Unfollow(StudentDto student) => _observed.Unfollow(student.Id);
+
+    private static string DetailsHref(int id) => $"students/{id}";
+}

@@ -2,7 +2,8 @@
 
 @*
     Layout aplikacji: w bocznym menu (NavMenu) są NavLink do stron,
-    a w górnym pasku link do dokumentacji.
+    a w górnym pasku widoczny jest licznik obserwowanych studentów
+    (komponent ObservedCount - aktualizuje się po zmianach stanu w ObservedStudentsService).
 *@
 <div class="page">
     <div class="sidebar">
@@ -11,6 +12,7 @@
 
     <main>
         <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <ObservedCount />
             <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">O aplikacji</a>
         </div>
 
