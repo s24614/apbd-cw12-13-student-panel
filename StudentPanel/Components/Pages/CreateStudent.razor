@@ -1,0 +1,106 @@
+@page "/students/create"
+
+@*
+    Formularz dodawania studenta:
+    - EditForm + DataAnnotationsValidator + ValidationMessage/ValidationSummary
+      (walidacja Data Annotations na StudentFormModel),
+    - OnValidSubmit - kod po sukcesie (wywołanie API + redirect),
+    - OnAfterRenderAsync(firstRender) - fokus na pierwszym polu po odrysowaniu DOM.
+*@
+
+<PageTitle>Dodaj studenta</PageTitle>
+
+<h1>Dodaj studenta</h1>
+
+<EditForm Model="_model" OnValidSubmit="SubmitAsync" FormName="create-student">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3" style="max-width: 420px;">
+        <label class="form-label" for="indexNumberInput">Numer indeksu</label>
+        <InputText id="indexNumberInput" class="form-control" @bind-Value="_model.IndexNumber" placeholder="np. 100099" />
+        <ValidationMessage For="@(() => _model.IndexNumber)" />
+    </div>
+
+    <div class="mb-3" style="max-width: 420px;">
+        <label class="form-label">Imię</label>
+        <InputText class="form-control" @bind-Value="_model.FirstName" />
+        <ValidationMessage For="@(() => _model.FirstName)" />
+    </div>
+
+    <div class="mb-3" style="max-width: 420px;">
+        <label class="form-label">Nazwisko</label>
+        <InputText class="form-control" @bind-Value="_model.LastName" />
+        <ValidationMessage For="@(() => _model.LastName)" />
+    </div>
+
+    <div class="mb-3" style="max-width: 420px;">
+        <label class="form-label">E-mail</label>
+        <InputText class="form-control" type="email" @bind-Value="_model.Email" placeholder="imi.nazwisko@st.example.com" />
+        <ValidationMessage For="@(() => _model.Email)" />
+    </div>
+
+    <div class="mb-3" style="max-width: 420px;">
+        <label class="form-label">Semestr (1-8)</label>
+        <InputNumber class="form-control" @bind-Value="_model.Semester" />
+        <ValidationMessage For="@(() => _model.Semester)" />
+    </div>
+
+    <ValidationSummary class="text-danger" />
+
+    <button type="submit" class="btn btn-primary">Dodaj studenta</button>
+    <NavLink class="btn btn-outline-secondary" href="students">Anuluj</NavLink>
+</EditForm>
+
+@if (_submitError is not null)
+{
+    <ApiError Message="@_submitError" />
+}
+
+@code {
+    private readonly IStudentApiClient _api;
+    private readonly NavigationManager _navigation;
+    private readonly IJSRuntime _js;
+
+    private StudentFormModel _model = new();
+    private string? _submitError;
+
+    public CreateStudent(IStudentApiClient api, NavigationManager navigation, IJSRuntime js)
+    {
+        _api = api;
+        _navigation = navigation;
+        _js = js;
+    }
+
+    // Kod zależny od DOM (fokus na polu) uruchamiamy dopiero po wyrenderowaniu.
+    // firstRender = true tylko po pierwszym odrysowaniu - nie robimy tego przy
+    // każdej zmianie stanu komponentu.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await _js.InvokeVoidAsync("focusElement", "#indexNumberInput");
+    }
+
+    // OnValidSubmit wywoływa się dopiero, gdy model przechodzi walidację
+    private async Task SubmitAsync()
+    {
+        _submitError = null;
+        try
+        {
+            var created = await _api.CreateStudentAsync(new CreateStudentRequest
+            {
+                IndexNumber = _model.IndexNumber!,
+                FirstName = _model.FirstName!,
+                LastName = _model.LastName!,
+                Email = _model.Email!,
+                Semester = _model.Semester!.Value
+            });
+
+            // Po sukcesie - redirect na stronę szczegółów nowego studenta
+            _navigation.NavigateTo($"/students/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            _submitError = ex.Message;
+        }
+    }
+}
