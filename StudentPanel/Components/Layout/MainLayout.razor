@@ -1,0 +1,27 @@
+﻿@inherits LayoutComponentBase
+
+@*
+    Layout aplikacji: w bocznym menu (NavMenu) są NavLink do stron,
+    a w górnym pasku link do dokumentacji.
+*@
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">O aplikacji</a>
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui">
+    Wystąpił nieobsłużony błąd.
+    <a href="" class="reload">Odśwież</a>
+    <a class="dismiss">🗙</a>
+</div>

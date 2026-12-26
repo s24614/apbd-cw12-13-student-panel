@@ -1,0 +1,21 @@
+﻿@page "/"
+
+<PageTitle>Panel studentów</PageTitle>
+
+<h1>Panel studentów</h1>
+<p>
+    Mała aplikacja Blazor pokazująca najważniejsze mechanizmy z wykładu:
+    komunikację z REST API przez typed client, routing, formularze z walidacją,
+    współdzielony stan (obserwowani studenci), JS Interop i komponenty wielokrotnego użytku.
+</p>
+
+<div class="card" style="max-width: 480px;">
+    <div class="card-body">
+        <h5 class="card-title">Na skróty</h5>
+        <ul class="list-unstyled mb-0">
+            <li><NavLink href="students">📋 Lista studentów</NavLink></li>
+            <li><NavLink href="observed">👁 Obserwowani studenci</NavLink></li>
+            <li><NavLink href="students/create">➕ Dodaj studenta</NavLink></li>
+        </ul>
+    </div>
+</div>

@@ -1,0 +1,20 @@
+@page "/{*catchAll}"
+
+@*
+    Strona 404 dla dowolnej nieznanej trasy (catch-all).
+    Pokazuje się zamiast pustego ekranu.
+*@
+
+<PageTitle>Strona nie została znaleziona</PageTitle>
+
+<div style="text-align: center; margin-top: 4rem;">
+    <h1 class="display-4 text-danger">404</h1>
+    <h2>Strona nie została znaleziona</h2>
+    <p class="text-muted">
+        Podana trasa nie istnieje. Może to być literówka albo strona została przeniesiona.
+    </p>
+    <p>
+        <NavLink class="btn btn-primary" href="students">Przejdź do listy studentów</NavLink>
+        <NavLink class="btn btn-outline-secondary" href="">Strona główna</NavLink>
+    </p>
+</div>
